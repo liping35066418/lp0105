@@ -8,17 +8,18 @@ app.use(cors());
 app.use(express.json());
 
 function validateParams(body) {
-  const { discountRate, estimatedFootfall, avgUnitPrice } = body;
+  const { discountRate, estimatedFootfall, avgUnitPrice, costRate } = body;
 
-  if (discountRate === undefined || estimatedFootfall === undefined || avgUnitPrice === undefined) {
-    return { valid: false, message: '缺少必要参数：discountRate（折扣比例）、estimatedFootfall（预估客流）、avgUnitPrice（单品平均售价）' };
+  if (discountRate === undefined || estimatedFootfall === undefined || avgUnitPrice === undefined || costRate === undefined) {
+    return { valid: false, message: '缺少必要参数：discountRate（折扣比例）、estimatedFootfall（预估客流）、avgUnitPrice（单品平均售价）、costRate（商品成本率）' };
   }
 
   const dr = Number(discountRate);
   const ef = Number(estimatedFootfall);
   const aup = Number(avgUnitPrice);
+  const cr = Number(costRate);
 
-  if (isNaN(dr) || isNaN(ef) || isNaN(aup)) {
+  if (isNaN(dr) || isNaN(ef) || isNaN(aup) || isNaN(cr)) {
     return { valid: false, message: '参数必须为有效数字' };
   }
 
@@ -34,25 +35,46 @@ function validateParams(body) {
     return { valid: false, message: '单品平均售价必须大于 0' };
   }
 
-  return { valid: true, values: { discountRate: dr, estimatedFootfall: ef, avgUnitPrice: aup } };
+  if (cr < 0 || cr > 100) {
+    return { valid: false, message: '商品成本率必须在 [0, 100] 之间' };
+  }
+
+  return { valid: true, values: { discountRate: dr, estimatedFootfall: ef, avgUnitPrice: aup, costRate: cr } };
 }
 
-function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice) {
+function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costRate) {
   const originalRevenue = estimatedFootfall * avgUnitPrice;
   const promotionRevenue = estimatedFootfall * avgUnitPrice * discountRate;
   const totalDiscountCost = originalRevenue - promotionRevenue;
   const revenueDiff = promotionRevenue - originalRevenue;
   const revenueDiffPercent = originalRevenue > 0 ? (revenueDiff / originalRevenue) * 100 : 0;
 
+  const costRatio = costRate / 100;
+  const unitCost = avgUnitPrice * costRatio;
+  const originalGrossProfit = (avgUnitPrice - unitCost) * estimatedFootfall;
+  const promotionGrossProfit = (avgUnitPrice * discountRate - unitCost) * estimatedFootfall;
+  const grossProfitDiff = promotionGrossProfit - originalGrossProfit;
+  const grossProfitDiffPercent = originalGrossProfit > 0 ? (grossProfitDiff / originalGrossProfit) * 100 : 0;
+
+  const breakEvenDiscount = costRate;
+  const isLoss = discountRate * 100 < costRate;
+
   return {
     discountRate,
     estimatedFootfall,
     avgUnitPrice,
+    costRate,
     originalRevenue: Number(originalRevenue.toFixed(2)),
     promotionRevenue: Number(promotionRevenue.toFixed(2)),
     totalDiscountCost: Number(totalDiscountCost.toFixed(2)),
     revenueDiff: Number(revenueDiff.toFixed(2)),
     revenueDiffPercent: Number(revenueDiffPercent.toFixed(2)),
+    originalGrossProfit: Number(originalGrossProfit.toFixed(2)),
+    promotionGrossProfit: Number(promotionGrossProfit.toFixed(2)),
+    grossProfitDiff: Number(grossProfitDiff.toFixed(2)),
+    grossProfitDiffPercent: Number(grossProfitDiffPercent.toFixed(2)),
+    breakEvenDiscount: Number(breakEvenDiscount.toFixed(2)),
+    isLoss,
     timestamp: new Date().toISOString()
   };
 }
@@ -63,8 +85,8 @@ app.post('/api/calculate', (req, res) => {
     return res.status(400).json({ success: false, error: validation.message });
   }
 
-  const { discountRate, estimatedFootfall, avgUnitPrice } = validation.values;
-  const result = calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice);
+  const { discountRate, estimatedFootfall, avgUnitPrice, costRate } = validation.values;
+  const result = calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costRate);
 
   res.json({ success: true, data: result });
 });
