@@ -8,18 +8,19 @@ app.use(cors());
 app.use(express.json());
 
 function validateParams(body) {
-  const { discountRate, estimatedFootfall, avgUnitPrice, costRate } = body;
+  const { discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost } = body;
 
-  if (discountRate === undefined || estimatedFootfall === undefined || avgUnitPrice === undefined || costRate === undefined) {
-    return { valid: false, message: '缺少必要参数：discountRate（折扣比例）、estimatedFootfall（预估客流）、avgUnitPrice（单品平均售价）、costRate（商品成本率）' };
+  if (discountRate === undefined || estimatedFootfall === undefined || avgUnitPrice === undefined || costRate === undefined || fixedCost === undefined) {
+    return { valid: false, message: '缺少必要参数：discountRate（折扣比例）、estimatedFootfall（预估客流）、avgUnitPrice（单品平均售价）、costRate（商品成本率）、fixedCost（活动固定投入）' };
   }
 
   const dr = Number(discountRate);
   const ef = Number(estimatedFootfall);
   const aup = Number(avgUnitPrice);
   const cr = Number(costRate);
+  const fc = Number(fixedCost);
 
-  if (isNaN(dr) || isNaN(ef) || isNaN(aup) || isNaN(cr)) {
+  if (isNaN(dr) || isNaN(ef) || isNaN(aup) || isNaN(cr) || isNaN(fc)) {
     return { valid: false, message: '参数必须为有效数字' };
   }
 
@@ -39,10 +40,14 @@ function validateParams(body) {
     return { valid: false, message: '商品成本率必须在 [0, 100] 之间' };
   }
 
-  return { valid: true, values: { discountRate: dr, estimatedFootfall: ef, avgUnitPrice: aup, costRate: cr } };
+  if (fc < 0 || fc > 50000) {
+    return { valid: false, message: '活动固定投入必须在 [0, 50000] 之间' };
+  }
+
+  return { valid: true, values: { discountRate: dr, estimatedFootfall: ef, avgUnitPrice: aup, costRate: cr, fixedCost: fc } };
 }
 
-function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costRate) {
+function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost) {
   const originalRevenue = estimatedFootfall * avgUnitPrice;
   const promotionRevenue = estimatedFootfall * avgUnitPrice * discountRate;
   const totalDiscountCost = originalRevenue - promotionRevenue;
@@ -52,18 +57,23 @@ function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costR
   const costRatio = costRate / 100;
   const unitCost = avgUnitPrice * costRatio;
   const originalGrossProfit = (avgUnitPrice - unitCost) * estimatedFootfall;
-  const promotionGrossProfit = (avgUnitPrice * discountRate - unitCost) * estimatedFootfall;
+  const rawPromotionGrossProfit = (avgUnitPrice * discountRate - unitCost) * estimatedFootfall;
+  const promotionGrossProfit = rawPromotionGrossProfit - fixedCost;
   const grossProfitDiff = promotionGrossProfit - originalGrossProfit;
   const grossProfitDiffPercent = originalGrossProfit > 0 ? (grossProfitDiff / originalGrossProfit) * 100 : 0;
 
-  const breakEvenDiscount = costRate;
-  const isLoss = discountRate * 100 < costRate;
+  const originalGrossMargin = originalRevenue > 0 ? (originalGrossProfit / originalRevenue) * 100 : 0;
+  const promotionGrossMargin = promotionRevenue > 0 ? (promotionGrossProfit / promotionRevenue) * 100 : 0;
+
+  const breakEvenDiscount = originalRevenue > 0 ? ((costRatio * originalRevenue + fixedCost) / originalRevenue) * 100 : costRate;
+  const isLoss = promotionGrossProfit < 0;
 
   return {
     discountRate,
     estimatedFootfall,
     avgUnitPrice,
     costRate,
+    fixedCost,
     originalRevenue: Number(originalRevenue.toFixed(2)),
     promotionRevenue: Number(promotionRevenue.toFixed(2)),
     totalDiscountCost: Number(totalDiscountCost.toFixed(2)),
@@ -73,6 +83,8 @@ function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costR
     promotionGrossProfit: Number(promotionGrossProfit.toFixed(2)),
     grossProfitDiff: Number(grossProfitDiff.toFixed(2)),
     grossProfitDiffPercent: Number(grossProfitDiffPercent.toFixed(2)),
+    originalGrossMargin: Number(originalGrossMargin.toFixed(2)),
+    promotionGrossMargin: Number(promotionGrossMargin.toFixed(2)),
     breakEvenDiscount: Number(breakEvenDiscount.toFixed(2)),
     isLoss,
     timestamp: new Date().toISOString()
@@ -85,8 +97,8 @@ app.post('/api/calculate', (req, res) => {
     return res.status(400).json({ success: false, error: validation.message });
   }
 
-  const { discountRate, estimatedFootfall, avgUnitPrice, costRate } = validation.values;
-  const result = calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costRate);
+  const { discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost } = validation.values;
+  const result = calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost);
 
   res.json({ success: true, data: result });
 });

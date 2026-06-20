@@ -97,6 +97,9 @@
   .form-group {
     margin-bottom: 24px;
   }
+  .form-group:last-child {
+    margin-bottom: 0;
+  }
   .form-label {
     display: flex;
     justify-content: space-between;
@@ -173,9 +176,9 @@
   }
   .result-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 16px;
-    margin-bottom: 28px;
+    margin-bottom: 16px;
   }
   .result-item {
     background: rgba(15, 23, 42, 0.5);
@@ -200,6 +203,9 @@
     font-weight: 500;
     color: #94a3b8;
     margin-left: 4px;
+  }
+  .result-item .value.negative {
+    color: #f87171;
   }
   .result-item.highlight-cost {
     background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(239, 68, 68, 0.05));
@@ -313,12 +319,25 @@
   .result-item.highlight-profit .value {
     color: #fbbf24;
   }
+  .result-item.highlight-profit .value.negative {
+    color: #f87171;
+  }
   .result-item.highlight-breakeven {
     background: linear-gradient(135deg, rgba(236, 72, 153, 0.12), rgba(236, 72, 153, 0.05));
     border-color: rgba(236, 72, 153, 0.25);
   }
   .result-item.highlight-breakeven .value {
     color: #f472b6;
+  }
+  .result-item.highlight-margin {
+    background: linear-gradient(135deg, rgba(20, 184, 166, 0.12), rgba(20, 184, 166, 0.05));
+    border-color: rgba(20, 184, 166, 0.25);
+  }
+  .result-item.highlight-margin .value {
+    color: #2dd4bf;
+  }
+  .result-item.highlight-margin .value.negative {
+    color: #f87171;
   }
   .card.loss-warning {
     background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(127, 29, 29, 0.2));
@@ -428,6 +447,18 @@
           </div>
           <input type="range" id="costRateRange" value="40" min="0" max="100" step="1" />
         </div>
+
+        <div class="form-group">
+          <div class="form-label">
+            <span>活动固定投入</span>
+            <span class="value-badge" id="fixedCostBadge">¥ 5,000.00</span>
+          </div>
+          <div class="input-wrapper">
+            <span class="input-prefix">¥</span>
+            <input type="number" id="fixedCost" value="5000" min="0" max="50000" step="1" />
+          </div>
+          <input type="range" id="fixedCostRange" value="5000" min="0" max="50000" step="100" />
+        </div>
       </div>
 
       <div>
@@ -446,6 +477,10 @@
               <div class="label">预估总营收（活动）</div>
               <div class="value" id="promotionRevenue">—<span class="unit">元</span></div>
             </div>
+            <div class="result-item highlight-margin">
+              <div class="label">活动固定投入</div>
+              <div class="value" id="fixedCostDisplay">—<span class="unit">元</span></div>
+            </div>
             <div class="result-item highlight-profit">
               <div class="label">日常毛利</div>
               <div class="value" id="originalGrossProfit">—<span class="unit">元</span></div>
@@ -453,6 +488,10 @@
             <div class="result-item highlight-profit">
               <div class="label">活动毛利</div>
               <div class="value" id="promotionGrossProfit">—<span class="unit">元</span></div>
+            </div>
+            <div class="result-item highlight-margin">
+              <div class="label">活动毛利率</div>
+              <div class="value" id="promotionGrossMargin">—<span class="unit">%</span></div>
             </div>
           </div>
           <div class="result-item highlight-breakeven" style="margin-top: 4px;">
@@ -503,6 +542,16 @@
               <span class="row-value" id="grossProfitDiffPercent">—</span>
             </div>
 
+            <div class="section-subtitle">毛利率对比</div>
+            <div class="compare-row">
+              <span class="row-label">日常毛利率</span>
+              <span class="row-value" id="originalGrossMargin">—</span>
+            </div>
+            <div class="compare-row">
+              <span class="row-label">活动毛利率</span>
+              <span class="row-value" id="promotionGrossMarginRow">—</span>
+            </div>
+
             <div class="diff-bar">
               <div class="diff-bar-track">
                 <div class="diff-bar-fill-normal" id="barNormal" style="width: 50%"></div>
@@ -543,10 +592,15 @@
     costRate: document.getElementById('costRate'),
     costRateRange: document.getElementById('costRateRange'),
     costRateBadge: document.getElementById('costRateBadge'),
+    fixedCost: document.getElementById('fixedCost'),
+    fixedCostRange: document.getElementById('fixedCostRange'),
+    fixedCostBadge: document.getElementById('fixedCostBadge'),
+    fixedCostDisplay: document.getElementById('fixedCostDisplay'),
     totalDiscountCost: document.getElementById('totalDiscountCost'),
     promotionRevenue: document.getElementById('promotionRevenue'),
     originalGrossProfit: document.getElementById('originalGrossProfit'),
     promotionGrossProfit: document.getElementById('promotionGrossProfit'),
+    promotionGrossMargin: document.getElementById('promotionGrossMargin'),
     breakEvenDiscount: document.getElementById('breakEvenDiscount'),
     resultCard: document.getElementById('resultCard'),
     compareCard: document.getElementById('compareCard'),
@@ -559,6 +613,8 @@
     promotionGrossProfitRow: document.getElementById('promotionGrossProfitRow'),
     grossProfitDiff: document.getElementById('grossProfitDiff'),
     grossProfitDiffPercent: document.getElementById('grossProfitDiffPercent'),
+    originalGrossMargin: document.getElementById('originalGrossMargin'),
+    promotionGrossMarginRow: document.getElementById('promotionGrossMarginRow'),
     barNormal: document.getElementById('barNormal'),
     barPromo: document.getElementById('barPromo'),
     statusText: document.getElementById('statusText'),
@@ -569,6 +625,11 @@
   function fmtMoney(n) {
     if (n === null || n === undefined || isNaN(n)) return '—';
     return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtPercent(n) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return Number(n).toFixed(2) + '%';
   }
 
   function syncDiscount(val) {
@@ -599,6 +660,13 @@
     els.costRateBadge.textContent = v + ' %';
   }
 
+  function syncFixedCost(val) {
+    const v = Math.max(0, Math.min(50000, Number(val) || 0));
+    els.fixedCost.value = v;
+    els.fixedCostRange.value = v;
+    els.fixedCostBadge.textContent = '¥ ' + fmtMoney(v);
+  }
+
   function setLoading(active) {
     els.loadingOverlay.classList.toggle('active', active);
   }
@@ -620,8 +688,17 @@
   function renderResult(data) {
     els.totalDiscountCost.innerHTML = fmtMoney(data.totalDiscountCost) + '<span class="unit">元</span>';
     els.promotionRevenue.innerHTML = fmtMoney(data.promotionRevenue) + '<span class="unit">元</span>';
+    els.fixedCostDisplay.innerHTML = fmtMoney(data.fixedCost) + '<span class="unit">元</span>';
     els.originalGrossProfit.innerHTML = fmtMoney(data.originalGrossProfit) + '<span class="unit">元</span>';
-    els.promotionGrossProfit.innerHTML = fmtMoney(data.promotionGrossProfit) + '<span class="unit">元</span>';
+
+    const promoGp = data.promotionGrossProfit;
+    els.promotionGrossProfit.innerHTML = fmtMoney(promoGp) + '<span class="unit">元</span>';
+    els.promotionGrossProfit.className = 'value' + (promoGp < 0 ? ' negative' : '');
+
+    const promoGm = data.promotionGrossMargin;
+    els.promotionGrossMargin.innerHTML = fmtPercent(promoGm);
+    els.promotionGrossMargin.className = 'value' + (promoGm < 0 ? ' negative' : '');
+
     els.breakEvenDiscount.innerHTML = (data.breakEvenDiscount / 10).toFixed(1) + '<span class="unit">折</span>';
 
     if (data.isLoss) {
@@ -660,6 +737,13 @@
     gpDiffEl.className = 'row-value ' + (gpDiff >= 0 ? 'positive' : 'negative');
     gpDiffPctEl.className = 'row-value ' + (gpDiffPct >= 0 ? 'positive' : 'negative');
 
+    const origGm = data.originalGrossMargin;
+    const promoGmRow = data.promotionGrossMargin;
+    els.originalGrossMargin.textContent = (origGm >= 0 ? '+' : '') + origGm.toFixed(2) + '%';
+    els.promotionGrossMarginRow.textContent = (promoGmRow >= 0 ? '+' : '') + promoGmRow.toFixed(2) + '%';
+    els.originalGrossMargin.className = 'row-value ' + (origGm < 0 ? 'negative' : (origGm > 0 ? 'positive' : ''));
+    els.promotionGrossMarginRow.className = 'row-value ' + (promoGmRow < 0 ? 'negative' : (promoGmRow > 0 ? 'positive' : ''));
+
     const total = data.originalRevenue + data.promotionRevenue;
     const normalPct = total > 0 ? (data.originalRevenue / total) * 100 : 50;
     const promoPct = 100 - normalPct;
@@ -675,6 +759,7 @@
     const estimatedFootfall = Number(els.estimatedFootfall.value);
     const avgUnitPrice = Number(els.avgUnitPrice.value);
     const costRate = Number(els.costRate.value);
+    const fixedCost = Number(els.fixedCost.value);
 
     if (!discountRate || !estimatedFootfall || !avgUnitPrice) return;
 
@@ -685,7 +770,7 @@
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ discountRate, estimatedFootfall, avgUnitPrice, costRate })
+        body: JSON.stringify({ discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost })
       });
 
       const json = await res.json();
@@ -699,13 +784,13 @@
       }
     } catch (err) {
       setStatus(false, '服务连接失败，请确认 8875 端口已启动');
-      fallbackCalculate(discountRate, estimatedFootfall, avgUnitPrice, costRate);
+      fallbackCalculate(discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost);
     } finally {
       setLoading(false);
     }
   }
 
-  function fallbackCalculate(discountRate, estimatedFootfall, avgUnitPrice, costRate) {
+  function fallbackCalculate(discountRate, estimatedFootfall, avgUnitPrice, costRate, fixedCost) {
     const originalRevenue = estimatedFootfall * avgUnitPrice;
     const promotionRevenue = estimatedFootfall * avgUnitPrice * discountRate;
     const totalDiscountCost = originalRevenue - promotionRevenue;
@@ -715,14 +800,23 @@
     const costRatio = costRate / 100;
     const unitCost = avgUnitPrice * costRatio;
     const originalGrossProfit = (avgUnitPrice - unitCost) * estimatedFootfall;
-    const promotionGrossProfit = (avgUnitPrice * discountRate - unitCost) * estimatedFootfall;
+    const rawPromotionGrossProfit = (avgUnitPrice * discountRate - unitCost) * estimatedFootfall;
+    const promotionGrossProfit = rawPromotionGrossProfit - fixedCost;
     const grossProfitDiff = promotionGrossProfit - originalGrossProfit;
     const grossProfitDiffPercent = originalGrossProfit > 0 ? (grossProfitDiff / originalGrossProfit) * 100 : 0;
 
-    const breakEvenDiscount = costRate;
-    const isLoss = discountRate * 100 < costRate;
+    const originalGrossMargin = originalRevenue > 0 ? (originalGrossProfit / originalRevenue) * 100 : 0;
+    const promotionGrossMargin = promotionRevenue > 0 ? (promotionGrossProfit / promotionRevenue) * 100 : 0;
+
+    const breakEvenDiscount = originalRevenue > 0 ? ((costRatio * originalRevenue + fixedCost) / originalRevenue) * 100 : costRate;
+    const isLoss = promotionGrossProfit < 0;
 
     renderResult({
+      discountRate,
+      estimatedFootfall,
+      avgUnitPrice,
+      costRate,
+      fixedCost,
       originalRevenue: Number(originalRevenue.toFixed(2)),
       promotionRevenue: Number(promotionRevenue.toFixed(2)),
       totalDiscountCost: Number(totalDiscountCost.toFixed(2)),
@@ -732,6 +826,8 @@
       promotionGrossProfit: Number(promotionGrossProfit.toFixed(2)),
       grossProfitDiff: Number(grossProfitDiff.toFixed(2)),
       grossProfitDiffPercent: Number(grossProfitDiffPercent.toFixed(2)),
+      originalGrossMargin: Number(originalGrossMargin.toFixed(2)),
+      promotionGrossMargin: Number(promotionGrossMargin.toFixed(2)),
       breakEvenDiscount: Number(breakEvenDiscount.toFixed(2)),
       isLoss,
       timestamp: new Date().toISOString()
@@ -752,11 +848,14 @@
   els.priceRange.addEventListener('input', (e) => { syncPrice(e.target.value); debounceCalc(); });
   els.costRate.addEventListener('input', (e) => { syncCostRate(e.target.value); debounceCalc(); });
   els.costRateRange.addEventListener('input', (e) => { syncCostRate(e.target.value); debounceCalc(); });
+  els.fixedCost.addEventListener('input', (e) => { syncFixedCost(e.target.value); debounceCalc(); });
+  els.fixedCostRange.addEventListener('input', (e) => { syncFixedCost(e.target.value); debounceCalc(); });
 
   syncDiscount(80);
   syncFootfall(500);
   syncPrice(128);
   syncCostRate(40);
+  syncFixedCost(5000);
   calculate();
 </script>
 </body>
