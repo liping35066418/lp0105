@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>促销成本测算中心</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    min-height: 100vh;
+    color: #e2e8f0;
+    padding: 40px 20px;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  .header h1 {
+    font-size: 36px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+  .header p {
+    color: #94a3b8;
+    font-size: 15px;
+  }
+  .status-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 40px;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 10px #22c55e;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .status-text {
+    color: #22c55e;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 32px;
+  }
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 20px;
+    padding: 32px;
+    backdrop-filter: blur(12px);
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #f1f5f9;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-title .icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+  .icon-input { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+  .icon-result { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+  .icon-compare { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  .form-group {
+    margin-bottom: 24px;
+  }
+  .form-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .form-label span:first-child {
+    font-size: 14px;
+    color: #cbd5e1;
+    font-weight: 500;
+  }
+  .form-label .value-badge {
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .input-wrapper {
+    position: relative;
+  }
+  input[type="number"] {
+    width: 100%;
+    padding: 14px 16px 14px 44px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    color: #f1f5f9;
+    font-size: 16px;
+    font-weight: 500;
+    outline: none;
+    transition: all 0.2s ease;
+  }
+  input[type="number"]:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .input-prefix {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(148, 163, 184, 0.2);
+    outline: none;
+    -webkit-appearance: none;
+    margin-top: 12px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #60a5fa, #3b82f6);
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(59, 130, 246, 0.5);
+    transition: transform 0.15s ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .result-item {
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .result-item .label {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .result-item .value {
+    font-size: 24px;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+  .result-item .value .unit {
+    font-size: 14px;
+    font-weight: 500;
+    color: #94a3b8;
+    margin-left: 4px;
+  }
+  .result-item.highlight-cost {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(239, 68, 68, 0.05));
+    border-color: rgba(239, 68, 68, 0.25);
+  }
+  .result-item.highlight-cost .value {
+    color: #f87171;
+  }
+  .result-item.highlight-revenue {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(34, 197, 94, 0.05));
+    border-color: rgba(34, 197, 94, 0.25);
+  }
+  .result-item.highlight-revenue .value {
+    color: #4ade80;
+  }
+  .compare-section {
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  .compare-title {
+    font-size: 14px;
+    color: #94a3b8;
+    margin-bottom: 20px;
+    font-weight: 500;
+  }
+  .compare-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  }
+  .compare-row:last-child {
+    border-bottom: none;
+  }
+  .compare-row .row-label {
+    font-size: 14px;
+    color: #cbd5e1;
+  }
+  .compare-row .row-value {
+    font-size: 16px;
+    font-weight: 600;
+    color: #f1f5f9;
+  }
+  .compare-row .row-value.negative {
+    color: #f87171;
+  }
+  .compare-row .row-value.positive {
+    color: #4ade80;
+  }
+  .diff-bar {
+    margin-top: 20px;
+    position: relative;
+  }
+  .diff-bar-track {
+    height: 8px;
+    background: rgba(148, 163, 184, 0.15);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+  }
+  .diff-bar-fill-normal {
+    background: linear-gradient(90deg, #3b82f6, #60a5fa);
+    height: 100%;
+  }
+  .diff-bar-fill-promo {
+    background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+    height: 100%;
+  }
+  .diff-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  .diff-labels .label-normal { color: #60a5fa; }
+  .diff-labels .label-promo { color: #a78bfa; }
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.7);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+  }
+  .loading-overlay.active {
+    display: flex;
+  }
+  .loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(148, 163, 184, 0.2);
+    border-top-color: #60a5fa;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .footer-note {
+    text-align: center;
+    margin-top: 40px;
+    color: #64748b;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>促销成本测算中心</h1>
+      <p>AI 智能测算 · 实时数据刷新 · 盈亏一目了然</p>
+    </div>
+    <div class="status-bar">
+      <div class="status-dot"></div>
+      <span class="status-text" id="statusText">测算服务在线 · 实时响应</span>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <div class="card-title">
+          <div class="icon icon-input">📊</div>
+          活动参数配置
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">
+            <span>活动折扣比例</span>
+            <span class="value-badge" id="discountBadge">8.0 折</span>
+          </div>
+          <div class="input-wrapper">
+            <span class="input-prefix">%</span>
+            <input type="number" id="discountRate" value="80" min="1" max="100" step="1" />
+          </div>
+          <input type="range" id="discountRange" value="80" min="1" max="100" step="1" />
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">
+            <span>预估到店客流</span>
+            <span class="value-badge" id="footfallBadge">500 人</span>
+          </div>
+          <div class="input-wrapper">
+            <span class="input-prefix">👥</span>
+            <input type="number" id="estimatedFootfall" value="500" min="1" step="1" />
+          </div>
+          <input type="range" id="footfallRange" value="500" min="1" max="5000" step="10" />
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">
+            <span>单品平均售价</span>
+            <span class="value-badge" id="priceBadge">¥ 128.00</span>
+          </div>
+          <div class="input-wrapper">
+            <span class="input-prefix">¥</span>
+            <input type="number" id="avgUnitPrice" value="128" min="0.01" step="0.01" />
+          </div>
+          <input type="range" id="priceRange" value="128" min="1" max="2000" step="1" />
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom: 32px;">
+          <div class="card-title">
+            <div class="icon icon-result">💰</div>
+            测算结果
+          </div>
+          <div class="result-grid">
+            <div class="result-item highlight-cost">
+              <div class="label">活动总让利成本</div>
+              <div class="value" id="totalDiscountCost">—<span class="unit">元</span></div>
+            </div>
+            <div class="result-item highlight-revenue">
+              <div class="label">预估总营收（活动）</div>
+              <div class="value" id="promotionRevenue">—<span class="unit">元</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <div class="icon icon-compare">📈</div>
+            日常 vs 活动 收益对比
+          </div>
+          <div class="compare-section">
+            <div class="compare-row">
+              <span class="row-label">日常营业营收</span>
+              <span class="row-value" id="originalRevenue">— 元</span>
+            </div>
+            <div class="compare-row">
+              <span class="row-label">活动期间营收</span>
+              <span class="row-value" id="promotionRevenueRow">— 元</span>
+            </div>
+            <div class="compare-row">
+              <span class="row-label">收益差值</span>
+              <span class="row-value" id="revenueDiff">— 元</span>
+            </div>
+            <div class="compare-row">
+              <span class="row-label">变化幅度</span>
+              <span class="row-value" id="revenueDiffPercent">—</span>
+            </div>
+
+            <div class="diff-bar">
+              <div class="diff-bar-track">
+                <div class="diff-bar-fill-normal" id="barNormal" style="width: 50%"></div>
+                <div class="diff-bar-fill-promo" id="barPromo" style="width: 50%"></div>
+              </div>
+              <div class="diff-labels">
+                <span class="label-normal">日常营收</span>
+                <span class="label-promo">活动营收</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      数据仅依靠页面参数实时测算 · 无外部硬件依赖 · 测算时间 <span id="calcTime">—</span>
+    </div>
+  </div>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+  </div>
+
+<script>
+  const API_URL = 'http://localhost:8875/api/calculate';
+
+  const els = {
+    discountRate: document.getElementById('discountRate'),
+    discountRange: document.getElementById('discountRange'),
+    discountBadge: document.getElementById('discountBadge'),
+    estimatedFootfall: document.getElementById('estimatedFootfall'),
+    footfallRange: document.getElementById('footfallRange'),
+    footfallBadge: document.getElementById('footfallBadge'),
+    avgUnitPrice: document.getElementById('avgUnitPrice'),
+    priceRange: document.getElementById('priceRange'),
+    priceBadge: document.getElementById('priceBadge'),
+    totalDiscountCost: document.getElementById('totalDiscountCost'),
+    promotionRevenue: document.getElementById('promotionRevenue'),
+    originalRevenue: document.getElementById('originalRevenue'),
+    promotionRevenueRow: document.getElementById('promotionRevenueRow'),
+    revenueDiff: document.getElementById('revenueDiff'),
+    revenueDiffPercent: document.getElementById('revenueDiffPercent'),
+    barNormal: document.getElementById('barNormal'),
+    barPromo: document.getElementById('barPromo'),
+    statusText: document.getElementById('statusText'),
+    loadingOverlay: document.getElementById('loadingOverlay'),
+    calcTime: document.getElementById('calcTime')
+  };
+
+  function fmtMoney(n) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function syncDiscount(val) {
+    const v = Math.max(1, Math.min(100, Number(val) || 0));
+    els.discountRate.value = v;
+    els.discountRange.value = v;
+    els.discountBadge.textContent = (v / 10).toFixed(1) + ' 折';
+  }
+
+  function syncFootfall(val) {
+    const v = Math.max(1, Math.min(5000, Number(val) || 0));
+    els.estimatedFootfall.value = v;
+    els.footfallRange.value = v;
+    els.footfallBadge.textContent = v + ' 人';
+  }
+
+  function syncPrice(val) {
+    const v = Math.max(0.01, Math.min(2000, Number(val) || 0));
+    els.avgUnitPrice.value = v;
+    els.priceRange.value = v;
+    els.priceBadge.textContent = '¥ ' + fmtMoney(v);
+  }
+
+  function setLoading(active) {
+    els.loadingOverlay.classList.toggle('active', active);
+  }
+
+  function setStatus(online, msg) {
+    const dot = document.querySelector('.status-dot');
+    if (online) {
+      dot.style.background = '#22c55e';
+      dot.style.boxShadow = '0 0 10px #22c55e';
+      els.statusText.style.color = '#22c55e';
+    } else {
+      dot.style.background = '#ef4444';
+      dot.style.boxShadow = '0 0 10px #ef4444';
+      els.statusText.style.color = '#ef4444';
+    }
+    els.statusText.textContent = msg;
+  }
+
+  function renderResult(data) {
+    els.totalDiscountCost.innerHTML = fmtMoney(data.totalDiscountCost) + '<span class="unit">元</span>';
+    els.promotionRevenue.innerHTML = fmtMoney(data.promotionRevenue) + '<span class="unit">元</span>';
+    els.originalRevenue.textContent = fmtMoney(data.originalRevenue) + ' 元';
+    els.promotionRevenueRow.textContent = fmtMoney(data.promotionRevenue) + ' 元';
+
+    const diffEl = els.revenueDiff;
+    const diffPctEl = els.revenueDiffPercent;
+    const diff = data.revenueDiff;
+    const diffPct = data.revenueDiffPercent;
+
+    diffEl.textContent = (diff >= 0 ? '+' : '') + fmtMoney(diff) + ' 元';
+    diffPctEl.textContent = (diffPct >= 0 ? '+' : '') + diffPct.toFixed(2) + '%';
+    diffEl.className = 'row-value ' + (diff >= 0 ? 'positive' : 'negative');
+    diffPctEl.className = 'row-value ' + (diffPct >= 0 ? 'positive' : 'negative');
+
+    const total = data.originalRevenue + data.promotionRevenue;
+    const normalPct = total > 0 ? (data.originalRevenue / total) * 100 : 50;
+    const promoPct = 100 - normalPct;
+    els.barNormal.style.width = normalPct + '%';
+    els.barPromo.style.width = promoPct + '%';
+
+    const t = new Date(data.timestamp);
+    els.calcTime.textContent = t.toLocaleTimeString('zh-CN');
+  }
+
+  async function calculate() {
+    const discountRate = Number(els.discountRate.value) / 100;
+    const estimatedFootfall = Number(els.estimatedFootfall.value);
+    const avgUnitPrice = Number(els.avgUnitPrice.value);
+
+    if (!discountRate || !estimatedFootfall || !avgUnitPrice) return;
+
+    setLoading(true);
+    const startTime = performance.now();
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ discountRate, estimatedFootfall, avgUnitPrice })
+      });
+
+      const json = await res.json();
+      const elapsed = (performance.now() - startTime).toFixed(0);
+
+      if (json.success) {
+        renderResult(json.data);
+        setStatus(true, `测算服务在线 · 响应 ${elapsed}ms`);
+      } else {
+        setStatus(false, '测算失败: ' + (json.error || '未知错误'));
+      }
+    } catch (err) {
+      setStatus(false, '服务连接失败，请确认 8875 端口已启动');
+      fallbackCalculate(discountRate, estimatedFootfall, avgUnitPrice);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function fallbackCalculate(discountRate, estimatedFootfall, avgUnitPrice) {
+    const originalRevenue = estimatedFootfall * avgUnitPrice;
+    const promotionRevenue = estimatedFootfall * avgUnitPrice * discountRate;
+    const totalDiscountCost = originalRevenue - promotionRevenue;
+    const revenueDiff = promotionRevenue - originalRevenue;
+    const revenueDiffPercent = originalRevenue > 0 ? (revenueDiff / originalRevenue) * 100 : 0;
+    renderResult({
+      originalRevenue,
+      promotionRevenue,
+      totalDiscountCost,
+      revenueDiff,
+      revenueDiffPercent,
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  let debounceTimer;
+  function debounceCalc() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(calculate, 150);
+  }
+
+  els.discountRate.addEventListener('input', (e) => { syncDiscount(e.target.value); debounceCalc(); });
+  els.discountRange.addEventListener('input', (e) => { syncDiscount(e.target.value); debounceCalc(); });
+  els.estimatedFootfall.addEventListener('input', (e) => { syncFootfall(e.target.value); debounceCalc(); });
+  els.footfallRange.addEventListener('input', (e) => { syncFootfall(e.target.value); debounceCalc(); });
+  els.avgUnitPrice.addEventListener('input', (e) => { syncPrice(e.target.value); debounceCalc(); });
+  els.priceRange.addEventListener('input', (e) => { syncPrice(e.target.value); debounceCalc(); });
+
+  syncDiscount(80);
+  syncFootfall(500);
+  syncPrice(128);
+  calculate();
+</script>
+</body>
+</html>

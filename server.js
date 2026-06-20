@@ -1,0 +1,80 @@
+const express = require('express');
+const cors = require('cors');
+
+const app = express();
+const PORT = 8875;
+
+app.use(cors());
+app.use(express.json());
+
+function validateParams(body) {
+  const { discountRate, estimatedFootfall, avgUnitPrice } = body;
+
+  if (discountRate === undefined || estimatedFootfall === undefined || avgUnitPrice === undefined) {
+    return { valid: false, message: '缺少必要参数：discountRate（折扣比例）、estimatedFootfall（预估客流）、avgUnitPrice（单品平均售价）' };
+  }
+
+  const dr = Number(discountRate);
+  const ef = Number(estimatedFootfall);
+  const aup = Number(avgUnitPrice);
+
+  if (isNaN(dr) || isNaN(ef) || isNaN(aup)) {
+    return { valid: false, message: '参数必须为有效数字' };
+  }
+
+  if (dr <= 0 || dr > 1) {
+    return { valid: false, message: '折扣比例必须在 (0, 1] 之间，例如 0.8 表示 8 折' };
+  }
+
+  if (ef <= 0) {
+    return { valid: false, message: '预估客流必须大于 0' };
+  }
+
+  if (aup <= 0) {
+    return { valid: false, message: '单品平均售价必须大于 0' };
+  }
+
+  return { valid: true, values: { discountRate: dr, estimatedFootfall: ef, avgUnitPrice: aup } };
+}
+
+function calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice) {
+  const originalRevenue = estimatedFootfall * avgUnitPrice;
+  const promotionRevenue = estimatedFootfall * avgUnitPrice * discountRate;
+  const totalDiscountCost = originalRevenue - promotionRevenue;
+  const revenueDiff = promotionRevenue - originalRevenue;
+  const revenueDiffPercent = originalRevenue > 0 ? (revenueDiff / originalRevenue) * 100 : 0;
+
+  return {
+    discountRate,
+    estimatedFootfall,
+    avgUnitPrice,
+    originalRevenue: Number(originalRevenue.toFixed(2)),
+    promotionRevenue: Number(promotionRevenue.toFixed(2)),
+    totalDiscountCost: Number(totalDiscountCost.toFixed(2)),
+    revenueDiff: Number(revenueDiff.toFixed(2)),
+    revenueDiffPercent: Number(revenueDiffPercent.toFixed(2)),
+    timestamp: new Date().toISOString()
+  };
+}
+
+app.post('/api/calculate', (req, res) => {
+  const validation = validateParams(req.body);
+  if (!validation.valid) {
+    return res.status(400).json({ success: false, error: validation.message });
+  }
+
+  const { discountRate, estimatedFootfall, avgUnitPrice } = validation.values;
+  const result = calculatePromotion(discountRate, estimatedFootfall, avgUnitPrice);
+
+  res.json({ success: true, data: result });
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', service: 'promotion-cost-calculator', port: PORT });
+});
+
+app.listen(PORT, () => {
+  console.log(`促销成本测算服务已启动: http://localhost:${PORT}`);
+  console.log(`健康检查: http://localhost:${PORT}/api/health`);
+  console.log(`测算接口: POST http://localhost:${PORT}/api/calculate`);
+});

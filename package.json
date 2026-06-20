@@ -1,0 +1,15 @@
+{
+  "name": "promotion-cost-calculator",
+  "version": "1.0.0",
+  "description": "促销成本测算服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "frontend": "node frontend.js",
+    "dev": "node server.js & node frontend.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2"
+  }
+}
